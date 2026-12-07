@@ -4509,6 +4509,19 @@ impl Deferred {
         self.upload_bytes += size;
         self.uploads.push(buffer);
     }
+
+    /// Whether no deferred work is queued on this list.
+    fn is_idle(&self) -> bool {
+        self.copies.is_empty()
+            && self.uploads.is_empty()
+            && self.kept.is_empty()
+            && self.copies_held.is_empty()
+            && self.held.is_empty()
+            && self.textures.is_empty()
+            && self.writes.is_empty()
+            && self.backs.is_empty()
+            && self.at_close.is_empty()
+    }
 }
 
 impl Deferred {
@@ -12089,17 +12102,7 @@ impl HostList {
     /// of a texture, no bottom-of-pipe write. State set on the list does not count.
     pub(crate) fn untouched(&self) -> bool {
         {
-            let deferred = self.deferred();
-            if !(deferred.copies.is_empty()
-                && deferred.uploads.is_empty()
-                && deferred.kept.is_empty()
-                && deferred.copies_held.is_empty()
-                && deferred.held.is_empty()
-                && deferred.textures.is_empty()
-                && deferred.writes.is_empty()
-                && deferred.backs.is_empty()
-                && deferred.at_close.is_empty())
-            {
+            if !self.deferred().is_idle() {
                 return false;
             }
         }
@@ -12889,15 +12892,7 @@ impl HostList {
         crate::texlevels::submitted(std::ptr::from_ref(self) as usize, started());
         let had_deferred = {
             let mut deferred = self.deferred();
-            let had_work = !(deferred.copies.is_empty()
-                && deferred.uploads.is_empty()
-                && deferred.kept.is_empty()
-                && deferred.copies_held.is_empty()
-                && deferred.held.is_empty()
-                && deferred.textures.is_empty()
-                && deferred.writes.is_empty()
-                && deferred.backs.is_empty()
-                && deferred.at_close.is_empty());
+            let had_work = !deferred.is_idle();
             // Fills held for a close that did not come; with the check,
             // those done at the close against their sources now.
             deferred.at_close.run(false);
